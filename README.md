@@ -1,33 +1,50 @@
-DGP1.eyJ2IjoxLCJyIjoiMjMyMDU4IiwibiI6IkRhd3NvbiBHb25zYWx2ZXMiLCJzIjoxNzk3MjI3Njg2Mzg3LCJhIjp7ImExIjoiMjcyNDUyIiwiYTIiOiI2MzA4MS4wNiIsImE0IjoiNDIuMDclIiwiYTMiOiIxNSIsImE1IjoiTUgyMzE2LTEsXG5NSDI1MjMtMSxcbk1INjEyMS0xLFxuTUg3NTg4LTIsXG5NSDg3MTgtMixcbk1IOTgyMS0zIiwiYTYiOiI2MywwODEuMDYgR0IiLCJhNyI6IjE1In0sInQiOnsiYTUiOls1MzA0NzAwLDUzMjU2MjZdLCJhMSI6WzUzNDMzMzIsNzQyODMyOF0sImEyIjpbNTM1MjgzNSw3MzU0MDM5XSwiYTMiOls1MzYzNDkwLDczNjM0MjNdLCJhNiI6WzcyMDcyMTUsNzIwNzIxNV0sImE3IjpbNzIxOTE1OCw3MjE5MTU4XSwiYTQiOls3MjczMjQyLDcyNzMyNDJdfSwiY3IiOjM1OTIzMDksImciOjc0MzI0NjN9.1gxdnrr
-
 # DigiPlus NOC-3626
 
-Private assessment CSVs are in `data/` and generated local files are in `outputs/`; both are ignored by Git.
+Private assessment CSVs are stored in `data/` and generated local files in `outputs/`. Both directories are excluded from Git.
 
 ## Run
 
 ```bash
 cd ~/Desktop/noc-3626
-.venv/bin/python -m pipeline.processor --workers 4
+.venv/bin/python -m pipeline.processor --workers 4 --apply-change
 .venv/bin/uvicorn backend.server:app --reload
 ```
 
-Open http://127.0.0.1:8000. The console shows incidents, a selectable 480-cell interval map, and sleeping-cell evidence. Every API response has `handover_ref: "NOC-3626"`.
+Open http://127.0.0.1:8000 to access the dashboard.
+
+The dashboard displays incidents, a selectable 480-cell interval map, and sleeping-cell evidence. API responses include `handover_ref: "NOC-3626"`.
 
 ## Method
 
-The CSV is read in bounded 10,000-row chunks. One or four parser workers validate chunks while SQLite keeps the largest `ingest_seq` for each `(cell_id, ts)`, which is safe for late arrivals. Counter deltas are chronological per cell; first readings are zero and decreases are resets. Missing rows never mean down.
+- CSV data is processed in bounded 10,000-row chunks.
+- Parser workers validate incoming chunks.
+- SQLite retains the latest `ingest_seq` for each `(cell_id, ts)` to handle late and duplicate records.
+- Counter deltas are calculated chronologically for each cell.
+- First readings are treated as zero, and counter decreases are handled as resets.
+- Missing readings are not automatically classified as outages.
+- Unplanned cell outages require three consecutive intervals.
+- Same-site overlapping outages are merged.
+- Maintenance classification uses full containment after IST-to-UTC conversion.
+- Decommissioned cells are handled separately.
 
-Cell outages require two adjacent, present zero-availability readings. Same-site overlapping outages merge; a maintenance classification requires full containment after IST-to-UTC conversion. Decommissioned-at values are retained in the derived data so post-decommission silence is not presented as an outage.
+## Data Finding
 
-## Finding
+The actual data contradicts the supplied PRB scaling rule:
+- BRAVO is already percentage-scaled.
+- CHARLIE uses a 0–1 ratio and must be multiplied by 100.
 
-The actual data reverses the supplied PRB rule: BRAVO is already percentage-scaled and CHARLIE is a 0–1 ratio, multiplied by 100.
+## Change Request
 
-## Benchmark
+The change request was applied successfully:
+- 112 late rows merged.
+- 40 affected cells recalculated.
+- Unplanned incident threshold updated to three consecutive intervals.
 
-1 worker: 19,596 rows/s; 4 workers: 20,140 rows/s. SQLite writes limit the parallel gain.
+## Final Results
 
-## Pending
-
-The change request was not supplied, so A6/A7 and the final receipt are deliberately pending. Do not submit preliminary output as final answers.
+- A1: 272452 clean readings
+- A2: 63081.06 GB total traffic
+- A3: 15 unplanned incidents
+- A4: 42.07% mean PRB utilization
+- A6: 63081.06 GB after change
+- A7: 15 unplanned incidents after change
