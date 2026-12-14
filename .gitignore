@@ -1,0 +1,11 @@
+# Supplied assessment data and generated local artefacts
+data/
+outputs/
+*.sqlite
+*.sqlite3
+*.db
+
+# Local Python environment and bytecode
+.venv/
+__pycache__/
+*.py[cod]
